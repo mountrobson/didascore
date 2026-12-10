@@ -1,13 +1,14 @@
-/* "Top Form": the best average DiDa rating over each player's last N league matches, top 5 leagues.
+/* "Top Form": the best average DiDa rating over each player's last N league matches, top 7 leagues.
  * Pass 1 rates every player from the match summaries (box score, one request per match).
- * Pass 2 re-rates the 40 best with the full DiDa rating (ESPN per-player detail), then ranks the top 10. */
+ * Pass 2 re-rates the 60 best with the full DiDa rating (ESPN per-player detail), then ranks the top 20. */
 import { getLeagueMatchDays, getMatchLineupsQuick, getPlayerMatchLine, leagueFromIndex, getLeagues } from './espn';
 import type { Match, Team } from './types';
 
 export interface FormGame { id: string; date: string; league: string; opponent: Team; rating: number; goals: number; assists: number; result?: 'W' | 'D' | 'L' }
 export interface FormRow { id: string; name: string; position?: string; team: Team; league: string; leagueName: string; avg: number; games: FormGame[]; goals: number; assists: number }
 
-export const FORM_LEAGUES = ['esp.1', 'eng.1', 'ita.1', 'ger.1', 'fra.1'];
+export const FORM_LEAGUES = ['esp.1', 'eng.1', 'ita.1', 'ger.1', 'fra.1', 'por.1', 'ned.1'];
+export const FORM_TOP = 20;
 
 async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -24,7 +25,7 @@ const memo = new Map<string, { at: number; rows: FormRow[] }>();
 const TTL = 30 * 60_000;
 
 export function peekInForm(n: number, leagues = FORM_LEAGUES): FormRow[] | undefined {
-  const key = `dida.form.${n}.${leagues.join(',')}`;
+  const key = `dida.form.${n}.${FORM_TOP}.${leagues.join(',')}`;
   const m = memo.get(key);
   if (m && Date.now() - m.at < TTL) return m.rows;
   try {
@@ -35,7 +36,7 @@ export function peekInForm(n: number, leagues = FORM_LEAGUES): FormRow[] | undef
 }
 
 export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (done: number, total: number) => void): Promise<FormRow[]> {
-  const key = `dida.form.${n}.${leagues.join(',')}`;
+  const key = `dida.form.${n}.${FORM_TOP}.${leagues.join(',')}`;
   const cached = peekInForm(n, leagues);
   if (cached) return cached;
   await getLeagues('soccer').catch(() => undefined);
@@ -93,7 +94,7 @@ export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (don
     .map((a) => ({ ...a, games: a.games.sort((x, y) => y.date.localeCompare(x.date)).slice(0, n) }))
     .filter((a) => a.games.length === n)
     .sort((x, y) => avg(y.games.map((g) => g.rating)) - avg(x.games.map((g) => g.rating)))
-    .slice(0, 40);
+    .slice(0, FORM_TOP * 3);
 
   // Pass 2: full DiDa ratings for the candidates.
   const refined = await pool(cands, 6, async (c) => {
@@ -114,7 +115,7 @@ export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (don
       assists: c.games.reduce((t, g) => t + g.assists, 0),
     }))
     .sort((a, b) => b.avg - a.avg)
-    .slice(0, 10);
+    .slice(0, FORM_TOP);
   const entry = { at: Date.now(), rows };
   memo.set(key, entry);
   try { localStorage.setItem(key, JSON.stringify(entry)); } catch { /* ignore */ }
