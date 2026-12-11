@@ -138,10 +138,23 @@ export async function getDayMatches(sport: string, day: Date, ttl = 15_000): Pro
   const slugs = s.hasAllScoreboard ? ['all'] : s.featured;
   // ESPN rejects date ranges, so fetch each Eastern-time date that overlaps the local day.
   const jobs = slugs.flatMap((slug) => espnDatesForLocalDay(day).map((d) => ({ slug, d })));
-  const raws = await Promise.all(
-    jobs.map(({ slug, d }) => getJSON<any>(sbUrl(sport, slug, d), ttl).then((r) => ({ slug, r })).catch(() => ({ slug, r: { events: [] } })))
-  );
-  if (raws.every((x) => !x.r.events?.length) && !navigator.onLine) throw new Error('You are offline.');
+  // ESPN sometimes fails a request, or answers with an empty list, for a moment. Retry those once
+  // with a fresh request before trusting them, and never show a failure as "no matches".
+  const fetchJob = ({ slug, d }: { slug: string; d: string }, fresh: boolean) =>
+    getJSON<any>(sbUrl(sport, slug, d), fresh ? 0 : ttl)
+      .then((r) => ({ slug, r, failed: false }))
+      .catch(() => ({ slug, r: { events: [] } as any, failed: true }));
+  let raws = await Promise.all(jobs.map((j) => fetchJob(j, false)));
+  // The every-league scoreboard is never really empty, so an empty answer from it is a glitch too.
+  const shaky = (x: (typeof raws)[number]) => x.failed || (x.slug === 'all' && !x.r.events?.length);
+  if (raws.some(shaky)) {
+    await new Promise((res) => setTimeout(res, 700));
+    raws = await Promise.all(jobs.map((j, i) => (shaky(raws[i]) ? fetchJob(j, true) : raws[i])));
+  }
+  if (raws.every((x) => !x.r.events?.length)) {
+    if (!navigator.onLine) throw new Error('You are offline.');
+    if (raws.some((x) => x.failed)) throw new Error('Could not load matches from ESPN. Retrying shortly.');
+  }
   const seen = new Set<string>();
   const out: Match[] = [];
   for (const { slug, r } of raws) {

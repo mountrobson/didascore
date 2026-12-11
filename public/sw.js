@@ -38,9 +38,13 @@ self.addEventListener('fetch', (e) => {
   if (url.hostname === 'site.api.espn.com') {
     e.respondWith(
       fetch(req)
-        .then((res) => {
-          if (res.ok) caches.open(DATA).then((c) => c.put(req, res.clone()));
-          return res;
+        .then(async (res) => {
+          if (res.ok) {
+            caches.open(DATA).then((c) => c.put(req, res.clone()));
+            return res;
+          }
+          // ESPN error (429/5xx): fall back to the last good copy if there is one.
+          return (await caches.match(req)) || res;
         })
         .catch(() => caches.match(req).then((r) => r || Response.error()))
     );
