@@ -79,7 +79,7 @@ function toTeam(e) {
     name: e.contestantClubName || e.contestantName || e.team,
     short: e.contestantShortName || e.contestantName,
     rating: num(e.currentRating) ?? num(e.rating),
-    league: e.domesticLeagueName || undefined,
+    league: e.league || e.domesticLeagueName || undefined,
     country: e.country || e.countryName || undefined,
   };
 }
@@ -116,6 +116,7 @@ async function scrape() {
     await sleep(1000);
   }
   if (!best) throw new Error('no rankings table found in the Opta bundle (did the page change?)');
+  raw = best;
   console.log(`found ${best.length} clubs; fields: ${Object.keys(best[0]).join(', ')}`);
 
   const all = best.map(toTeam).filter((t) => t.name && t.rank > 0 && t.rating > 0).sort((a, b) => a.rank - b.rank);
@@ -136,6 +137,7 @@ function valid(d) {
 }
 
 let data;
+let raw = [];
 try {
   data = await scrape();
 } catch (e) {
@@ -144,7 +146,15 @@ try {
 
 if (CHECK) {
   if (!data) process.exit(0);
-  for (const t of data.teams.slice(0, 15)) console.log(String(t.rank).padStart(3), t.rating.toFixed(1), t.name, '·', t.league ?? '', '· last week', t.prev ?? '-');
+  for (const t of data.teams.slice(0, 15)) console.log(String(t.rank).padStart(3), t.rating.toFixed(1), t.name, '|', t.short, '|', t.league ?? '', '|', t.country ?? '', '| last week', t.prev ?? '-');
+  if (process.env.OPTA_DEBUG) {
+    for (const e of raw.slice(0, 3)) console.log(JSON.stringify(e).slice(0, 1500));
+    for (const id of [raw[0].contestantId, raw[0].optaId]) {
+      const u = `https://omo.akamai.opta.net/image.php?secure=true&h=omo.akamai.opta.net&sport=football&entity=team&description=badges&dimensions=65&id=${id}`;
+      const r = await fetch(u).catch((e) => ({ status: e.message, headers: new Map() }));
+      console.log('badge', id, r.status, r.headers.get('content-type'), r.headers.get('content-length'));
+    }
+  }
   process.exit(0);
 }
 

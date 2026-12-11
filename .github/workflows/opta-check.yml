@@ -21,4 +21,6 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/fetch-opta.mjs --check | tee out.txt
+        env:
+          OPTA_DEBUG: '1'
       - run: grep -q 'found [0-9]* clubs' out.txt
