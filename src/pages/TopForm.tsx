@@ -56,7 +56,7 @@ export function TopForm() {
       <div className="page-head">
         <div className="page-title">
           <h1>Top Form</h1>
-          <span className="muted">Best average DiDa rating over each player's last {n} league matches in the top 5 leagues. Players must have played all {n}.</span>
+          <span className="muted">Best average DiDa rating over each player's last {n} league matches in the top 7 European leagues. Players must have played all {n}.</span>
         </div>
       </div>
       <div className="pad-x">
@@ -96,7 +96,7 @@ export function TopForm() {
           </table>
         </div>
       )}
-      <p className="footnote muted">DiDa rating from ESPN match data: LALIGA, Premier League, Serie A, Bundesliga and Ligue 1 (cups and European games not included). Goals and assists are over the same matches. Updates every 30 minutes; the first load of "Last 10" takes up to a minute.</p>
+      <p className="footnote muted">DiDa rating from ESPN match data: LALIGA, Premier League, Serie A, Bundesliga, Ligue 1, Liga Portugal and Eredivisie (cups and European games not included). Goals and assists are over the same matches. Updates every 30 minutes; the first load of "Last 10" takes up to a minute.</p>
     </div>
   );
 }
