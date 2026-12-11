@@ -1,0 +1,24 @@
+name: Check Opta Power Rankings fetch
+
+# Dry run of the rankings scraper on PRs that touch it: prints the top 15,
+# writes nothing. Fails if no data could be read, so a broken scraper is visible.
+on:
+  pull_request:
+    paths:
+      - scripts/fetch-opta.mjs
+      - .github/workflows/opta-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/fetch-opta.mjs --check | tee out.txt
+      - run: grep -q 'found [0-9]* clubs' out.txt

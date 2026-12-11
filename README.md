@@ -11,6 +11,7 @@ Fast, ad-free live football scores. Installable on your phone as an app (PWA), n
 - **League page**: table with qualification/relegation colours, next and previous match days.
 - **Team page**: next fixtures, recent results, form.
 - **Search** clubs and competitions. **Settings**: light/dark/system theme, 12/24-hour clock, alerts.
+- **Power Rankings**: Opta's top 50 clubs in the world (rating, weekly move), with your club highlighted and pinned at the top.
 - Works offline for the last data you loaded. Dark mode by default on dark-mode devices.
 
 ## Run it
@@ -34,6 +35,10 @@ Data comes from ESPN's public JSON feeds (`site.api.espn.com`). They are free, n
 - Days are keyed by US Eastern time; the app merges the right ESPN days so "Today" matches your local day.
 
 All provider code lives in `src/api/espn.ts` and maps into neutral types in `src/api/types.ts`. To switch provider (e.g. API-Football, football-data.org, Sportmonks), write another adapter with the same functions.
+
+### Opta Power Rankings
+
+The Analyst has no public API for its Power Rankings, and its site sends no CORS header, so the browser can't read it. `scripts/fetch-opta.mjs` runs in the deploy workflow (on every push and daily at 05:20 UTC), pulls the dataset embedded in the rankings page's JS bundle, and writes the top 50 men's clubs to `public/data/opta-power-rankings.json`. If Opta is down or the page changes, it keeps the copy already deployed and the build still succeeds (the run shows a warning). `node scripts/fetch-opta.mjs --check` prints the current top 15 without writing anything; the "Check Opta Power Rankings fetch" workflow runs it on PRs that touch the script. Badges load from Opta's image CDN, with initials as fallback.
 
 ### Paid/keyed alternatives
 

@@ -137,7 +137,7 @@ h1, h2, h3, h4 { font-family: var(--display); margin: 0; letter-spacing: -0.01em
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
   height: calc(var(--nav-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  display: grid; grid-template-columns: repeat(6, 1fr);
+  display: grid; grid-template-columns: repeat(7, 1fr);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
@@ -612,3 +612,30 @@ a.scorer { color: inherit; }
 .c-last3 .rating.sm { margin: 0 1px; color: #fff; }
 .form-prog { padding-top: 4px; padding-bottom: 0; font-size: 13px; }
 .table-wrap.stale { opacity: 0.5; transition: opacity 0.2s; }
+
+/* ---------- Opta Power Rankings ---------- */
+.pr-hero { display: flex; align-items: center; gap: 14px; margin: 8px 12px 12px; padding: 14px 16px; border-radius: var(--radius); background: var(--accent-bg); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.pr-hero-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pr-hero-txt .muted { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.pr-hero-rank { font-size: 32px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+.pr-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.pr-hero-rating { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pr-list { padding: 0; }
+.pr-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 76px 40px; align-items: center; gap: 8px; padding: 8px 12px 8px 4px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.pr-row:first-child { border-top: 0; }
+.pr-row.hl { background: var(--accent-bg); }
+.pr-row.hl .pr-name { font-weight: 800; }
+.pr-head { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; padding-top: 10px; padding-bottom: 10px; }
+.pr-head > span:first-child, .pr-rank { text-align: center; }
+.pr-rank { font-weight: 600; color: var(--text-2); }
+.pr-club { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pr-club-txt { display: flex; flex-direction: column; min-width: 0; }
+.pr-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-sub { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-num { text-align: right; }
+.pr-rating { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.pr-bar { display: block; height: 3px; border-radius: 2px; background: var(--accent); opacity: 0.7; }
+.pr-move { font-size: 12px; font-weight: 700; }
+.pr-move.up { color: var(--win); }
+.pr-move.down { color: var(--loss); }
+.pr-hero .pr-move { font-size: 13px; }
