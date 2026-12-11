@@ -75,8 +75,9 @@ function toTeam(e) {
   return {
     rank,
     prev: num(e.lastWeekGlobalRank),
-    id: e.contestantId ?? e.id,
-    name: e.contestantClubName || e.contestantName || e.team,
+    // optaId (numeric) is what Opta's badge CDN keys on; contestantId is the newer GUID.
+    id: String(e.optaId ?? e.contestantId ?? ''),
+    name: e.contestantName || e.contestantClubName || e.team,
     short: e.contestantShortName || e.contestantName,
     rating: num(e.currentRating) ?? num(e.rating),
     league: e.league || e.domesticLeagueName || undefined,
@@ -149,10 +150,10 @@ if (CHECK) {
   for (const t of data.teams.slice(0, 15)) console.log(String(t.rank).padStart(3), t.rating.toFixed(1), t.name, '|', t.short, '|', t.league ?? '', '|', t.country ?? '', '| last week', t.prev ?? '-');
   if (process.env.OPTA_DEBUG) {
     for (const e of raw.slice(0, 3)) console.log(JSON.stringify(e).slice(0, 1500));
-    for (const id of [raw[0].contestantId, raw[0].optaId]) {
+    for (const id of [raw[0].contestantId, raw[0].optaId, raw[2].optaId, raw[4].optaId, 'zzzz999999']) {
       const u = `https://omo.akamai.opta.net/image.php?secure=true&h=omo.akamai.opta.net&sport=football&entity=team&description=badges&dimensions=65&id=${id}`;
       const r = await fetch(u).catch((e) => ({ status: e.message, headers: new Map() }));
-      console.log('badge', id, r.status, r.headers.get('content-type'), r.headers.get('content-length'));
+      console.log('badge', id, r.status, r.headers.get('content-type'), r.headers.get('content-length'), r.headers.get('etag'), r.headers.get('last-modified'));
     }
   }
   process.exit(0);
