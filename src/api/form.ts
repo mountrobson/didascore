@@ -5,6 +5,7 @@ import { getLeagueMatchDays, getMatchLineupsQuick, getPlayerMatchLine, leagueFro
 import type { Match, Team } from './types';
 
 export interface FormGame { id: string; date: string; league: string; opponent: Team; rating: number; goals: number; assists: number; result?: 'W' | 'D' | 'L' }
+export interface FormResult { rows: FormRow[]; missing: number; total: number }
 export interface FormRow { id: string; name: string; position?: string; team: Team; league: string; leagueName: string; avg: number; games: FormGame[]; goals: number; assists: number }
 
 export const FORM_LEAGUES = ['esp.1', 'eng.1', 'ita.1', 'ger.1', 'fra.1', 'por.1', 'ned.1'];
@@ -21,28 +22,41 @@ async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Prom
 
 const avg = (xs: number[]) => xs.reduce((t, x) => t + x, 0) / xs.length;
 
-const memo = new Map<string, { at: number; rows: FormRow[] }>();
+const memo = new Map<string, { at: number; res: FormResult }>();
 const TTL = 30 * 60_000;
 
-export function peekInForm(n: number, leagues = FORM_LEAGUES): FormRow[] | undefined {
-  const key = `dida.form.${n}.${FORM_TOP}.${leagues.join(',')}`;
+const formKey = (n: number, leagues: string[]) => `dida.form2.${n}.${FORM_TOP}.${leagues.join(',')}`;
+
+export function peekInForm(n: number, leagues = FORM_LEAGUES): FormResult | undefined {
+  const key = formKey(n, leagues);
   const m = memo.get(key);
-  if (m && Date.now() - m.at < TTL) return m.rows;
+  if (m && Date.now() - m.at < TTL) return m.res;
   try {
     const c = JSON.parse(localStorage.getItem(key) ?? 'null');
-    if (c && Date.now() - c.at < TTL) { memo.set(key, c); return c.rows; }
+    if (c?.res && Date.now() - c.at < TTL) { memo.set(key, c); return c.res; }
   } catch { /* ignore */ }
   return undefined;
 }
 
-export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (done: number, total: number) => void): Promise<FormRow[]> {
-  const key = `dida.form.${n}.${FORM_TOP}.${leagues.join(',')}`;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** ESPN throttles bursts of summary requests (429, which the browser reports as a CORS error). Retry with backoff. */
+async function retry<T>(fn: () => Promise<T>, tries = 3): Promise<T | undefined> {
+  for (let k = 0; k < tries; k++) {
+    try { return await fn(); } catch { if (k < tries - 1) await sleep(800 * 2 ** k + Math.random() * 400); }
+  }
+  return undefined;
+}
+
+export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (done: number, total: number) => void): Promise<FormResult> {
+  const key = formKey(n, leagues);
   const cached = peekInForm(n, leagues);
   if (cached) return cached;
   await getLeagues('soccer').catch(() => undefined);
 
   // Each team's last n finished league matches.
   const matches: Match[] = [];
+  const windows = new Map<string, string[]>(); // team id -> ids of its last n league matches
   for (const slug of leagues) {
     const ms = (await getLeagueMatchDays('soccer', slug, 'prev', n * 4 + 2, 600_000).catch(() => [] as Match[])).filter((m) => m.state === 'post');
     const byTeam = new Map<string, Match[]>();
@@ -54,6 +68,7 @@ export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (don
       }
     }
     const ids = new Set<string>();
+    for (const [t, l] of byTeam) windows.set(t, l.map((m) => m.id));
     for (const l of byTeam.values()) for (const m of l) if (!ids.has(m.id)) { ids.add(m.id); matches.push({ ...m, leagueSlug: slug }); }
   }
 
@@ -61,8 +76,8 @@ export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (don
   let done = 0;
   const total = matches.length;
   onProgress?.(0, total);
-  const quick = await pool(matches, 8, async (m) => {
-    const r = await getMatchLineupsQuick('soccer', m.leagueSlug, m.id).catch(() => undefined);
+  const quick = await pool(matches, 5, async (m) => {
+    const r = await retry(() => getMatchLineupsQuick('soccer', m.leagueSlug, m.id));
     onProgress?.(++done, total);
     return r;
   });
@@ -89,17 +104,29 @@ export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (don
     }
   });
 
-  // Last n appearances; require all n (the window is each team's last n, so: played every one).
+  // A player must have played every one of their team's last n matches. If ESPN still failed to load
+  // some of them, judge on the ones that did load (at least n - 1), rather than dropping the whole team.
+  const loaded = new Set(matches.filter((_, i) => quick[i]).map((m) => m.id));
+  const missing = matches.length - loaded.size;
+  const need = (teamId: string) => (windows.get(teamId) ?? []).filter((id) => loaded.has(id));
   const cands = [...players.values()]
-    .map((a) => ({ ...a, games: a.games.sort((x, y) => y.date.localeCompare(x.date)).slice(0, n) }))
-    .filter((a) => a.games.length === n)
+    .map((a) => {
+      const games = a.games.sort((x, y) => y.date.localeCompare(x.date));
+      const teamId = games.find((g) => windows.has(g.teamId))?.teamId;
+      const win = teamId ? windows.get(teamId)! : undefined;
+      if (!win) return { ...a, ok: games.length >= n, games: games.slice(0, n) };
+      const mine = games.filter((g) => win.includes(g.id));
+      const due = need(teamId!).length;
+      return { ...a, ok: win.length === n && due >= Math.max(1, n - 1) && mine.length === due, games: mine };
+    })
+    .filter((a) => a.ok)
     .sort((x, y) => avg(y.games.map((g) => g.rating)) - avg(x.games.map((g) => g.rating)))
     .slice(0, FORM_TOP * 3);
 
   // Pass 2: full DiDa ratings for the candidates.
   const refined = await pool(cands, 6, async (c) => {
     const games = await Promise.all(c.games.map(async (g) => {
-      const line = await getPlayerMatchLine('soccer', g.league, g.id, c.id).catch(() => undefined);
+      const line = await retry(() => getPlayerMatchLine('soccer', g.league, g.id, c.id), 2);
       return line?.player.rating != null ? { ...g, rating: line.player.rating } : g;
     }));
     return { ...c, games };
@@ -116,8 +143,10 @@ export async function getInForm(n = 3, leagues = FORM_LEAGUES, onProgress?: (don
     }))
     .sort((a, b) => b.avg - a.avg)
     .slice(0, FORM_TOP);
-  const entry = { at: Date.now(), rows };
+  const res: FormResult = { rows, missing, total: matches.length };
+  // Don't keep an incomplete list for 30 minutes: cache it only briefly so the next visit tries again.
+  const entry = { at: missing ? Date.now() - TTL + 2 * 60_000 : Date.now(), res };
   memo.set(key, entry);
   try { localStorage.setItem(key, JSON.stringify(entry)); } catch { /* ignore */ }
-  return rows;
+  return res;
 }

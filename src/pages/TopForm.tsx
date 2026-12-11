@@ -44,12 +44,13 @@ export function TopForm() {
   const { n } = prefs.use();
   const { team: myClub } = club.use();
   const [prog, setProg] = useState<[number, number]>();
-  const { data, error, loading, refresh } = usePoll(
+  const { data: res, error, loading, refresh } = usePoll(
     () => { setProg(undefined); return getInForm(n, undefined, (d, t) => setProg([d, t])); },
     [n],
     () => 1_800_000,
     peekInForm(n)
   );
+  const data = res?.rows;
   const fresh = data && !loading;
   return (
     <div>
@@ -74,6 +75,9 @@ export function TopForm() {
       )}
       {error && !data && <ErrorBox error={error} onRetry={refresh} />}
       {data && !data.length && <Empty title="Not enough recent matches yet" />}
+      {res && res.missing > 0 && !loading && (
+        <p className="pad muted">ESPN didn't load {res.missing} of {res.total} matches, so this list may be missing some players. It tries again in a couple of minutes.</p>
+      )}
       {data && data.length > 0 && (
         <div className={`table-wrap scroll-x ${loading ? 'stale' : ''}`}>
           <table className="standings scorers">
