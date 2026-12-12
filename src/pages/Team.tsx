@@ -64,11 +64,12 @@ export function TeamPage(props: { sport?: string; league?: string; id?: string }
         </div>
         <Star on={on} label={t.name} onClick={() => toggleTeam({ id: t.id, name: t.name, logo: t.logo, league, sport })} />
       </div>
-      {myClub.id !== t.id && (
-        <div className="pad">
+      <div className="chips pad-b">
+        {sport === 'soccer' && <Link to={myClub.id === t.id ? '/club/squad' : `/squad/${sport}/${league}/${t.id}`} className="chip chip-go">Squad ›</Link>}
+        {myClub.id !== t.id && (
           <button className="chip" onClick={() => club.set({ team: { id: t.id, name: t.name, logo: t.logo, league, sport } })}>Make {t.short} my club</button>
-        </div>
-      )}
+        )}
+      </div>
       <section className="group">
         <div className="ghead static"><span className="gname">Upcoming</span></div>
         <div className="glist">

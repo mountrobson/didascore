@@ -171,9 +171,10 @@ export function ClubCard() {
       {data && <TopFive league={c.league} teamId={c.id} sport={c.sport} results={data.results} />}
 
       <nav className="club-links">
+        <Link to="/club/squad">Squad</Link>
         <Link to="/club">Fixtures</Link>
         <Link to={`/league/${c.sport}/${c.league}`}>Table</Link>
-        <Link to="/scorers">Golden Shoe</Link>
+        <Link to="/scorers">Scorers</Link>
       </nav>
     </section>
   );

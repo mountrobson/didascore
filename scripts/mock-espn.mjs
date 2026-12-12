@@ -106,11 +106,22 @@ export const cupCalendar = { events: [], leagues: [{ calendar: [{ label: 'UEFA C
 ] }] }] };
 export const cupOndays = { eventDate: { type: 'ondays', dates: [iso(-1440 * 21), iso(-1440 * 20), iso(-200), iso(30), iso(1440 * 14), iso(1440 * 15)] } };
 
+const RA = (id, name, jersey, pos, age, nat, st = {}) => ({ id, displayName: name, jersey, age, dateOfBirth: `${2026 - age}-03-01T08:00Z`, citizenship: nat, flag: { href: `https://a.espncdn.com/i/teamlogos/countries/500/${nat.slice(0, 3).toLowerCase()}.png` }, position: { abbreviation: pos, name: pos }, injuries: st.inj ? [{ status: 'Out' }] : [],
+  statistics: { splits: { categories: [{ name: 'general', stats: [{ name: 'appearances', value: st.app ?? 0 }, { name: 'subIns', value: st.sub ?? 0 }] }, { name: 'offensive', stats: [{ name: 'totalGoals', value: st.g ?? 0 }, { name: 'goalAssists', value: st.a ?? 0 }] }, { name: 'goalKeeping', stats: [{ name: 'saves', value: st.sv ?? 0 }, { name: 'goalsConceded', value: st.ga ?? 0 }] }] } } });
+export const roster = { season: { year: 2026, displayName: '2026-27 Spanish LALIGA' }, team: { id: '83', displayName: 'Barcelona', color: 'a50044', logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/83.png', standingSummary: '1st in Spanish LALIGA' }, athletes: [
+  RA('297362', 'Joan García', '1', 'G', 25, 'Spain', { app: 15, sv: 35, ga: 16 }), RA('131634', 'Wojciech Szczesny', '13', 'G', 36, 'Poland', { app: 2, sv: 4, ga: 3 }),
+  RA('231692', 'Jules Koundé', '23', 'D', 28, 'France', { app: 15, a: 2 }), RA('368992', 'Pau Cubarsí', '5', 'D', 19, 'Spain', { app: 14, g: 1 }), RA('323703', 'Alejandro Balde', '3', 'D', 23, 'Spain', { app: 11, a: 3, inj: true }), RA('176399', 'João Cancelo', '2', 'D', 32, 'Portugal', { app: 8, sub: 4, a: 1 }),
+  RA('250465', 'Pedri', '8', 'M', 24, 'Spain', { app: 14, a: 4 }), RA('219022', 'Frenkie de Jong', '21', 'M', 29, 'Netherlands', { app: 13, g: 1, a: 2 }), RA('354334', 'Fermín López', '7', 'M', 23, 'Spain', { app: 15, sub: 3, g: 8, a: 6 }), RA('416502', 'Ebrima Tunkara', '30', 'M', 16, 'Spain'),
+  RA('362150', 'Lamine Yamal', '10', 'F', 19, 'Spain', { app: 15, g: 12, a: 11 }), RA('231050', 'Raphinha', '11', 'F', 29, 'Brazil', { app: 15, g: 21, a: 13 }), RA('268782', 'Anthony Gordon', '17', 'F', 25, 'England', { app: 12, sub: 5, g: 3, a: 5 }),
+] };
+
 export function route(url) {
   const u = new URL(url);
   const p = u.pathname;
   if (p.includes('/leagues/dropdown')) return leagues;
   if (p.endsWith('/summary')) return summary;
+  if (p.endsWith('/roster')) return roster;
+  if (p.endsWith('/search/v2')) return { results: [{ type: 'team', contents: [{ uid: 's:600~t:132', displayName: 'Bayern München', sport: 'soccer', defaultLeagueSlug: 'ger.1', subtitle: 'Bundesliga' }] }] };
   if (p.endsWith('/calendar/ondays')) return cupOndays;
   if (p.endsWith('/statistics')) return { league: { shortName: p.split('/').slice(-2, -1)[0].toUpperCase() }, stats: [{ name: 'goalsLeaders', leaders: [['Raphinha', '83', 15], ['K. Mbappé', '86', 13], ['R. Lewandowski', '83', 9]].map(([n, t, g], i) => ({ value: g, shortDisplayValue: `M: 11, G: ${g}: A: ${i}`, athlete: { id: n + p, displayName: n, team: { id: t, displayName: t === '83' ? 'Barcelona' : 'Real Madrid', abbreviation: 'X' } } })) }] };
   if (p.endsWith('/standings')) return standings;
