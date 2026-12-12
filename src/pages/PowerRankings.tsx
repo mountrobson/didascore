@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { squadFindHref } from '../api/squad';
 import { getPowerRankings, findClub, optaBadge, type OptaTeam } from '../api/opta';
 import { Crest } from '../components/Crest';
 import { ErrorBox, Loading } from '../components/States';
@@ -38,7 +40,7 @@ export function PowerRankings() {
       <div className="page-head">
         <div className="page-title">
           <h1>Power Rankings</h1>
-          <span className="muted">Opta's top 50 clubs in the world, rated 0–100 on every match they play.</span>
+          <span className="muted">Opta's top 50 clubs in the world, rated 0–100 on every match they play. Tap a club for its squad.</span>
         </div>
       </div>
 
@@ -46,7 +48,7 @@ export function PowerRankings() {
       {error && !data && <ErrorBox error={error} onRetry={refresh} title="Couldn't load the rankings" />}
 
       {data && mine && (
-        <div className="pr-hero">
+        <Link to="/club/squad" className="pr-hero" aria-label={`${myClub.name} squad`}>
           <Badge t={mine} logo={myClub.logo} size={44} />
           <div className="pr-hero-txt">
             <span className="muted">{myClub.name} in the world</span>
@@ -56,7 +58,7 @@ export function PowerRankings() {
             <span className="pr-hero-rating">{mine.rating.toFixed(1)}</span>
             <Move t={mine} />
           </div>
-        </div>
+        </Link>
       )}
 
       {data && (
@@ -70,7 +72,7 @@ export function PowerRankings() {
           {data.teams.map((t) => {
             const me = t === mine;
             return (
-              <div key={t.id ?? t.name} className={`pr-row ${me ? 'hl' : ''}`} role="row">
+              <Link key={t.id ?? t.name} to={me ? '/club/squad' : squadFindHref(t.name, t.league, t.short)} className={`pr-row pr-link ${me ? 'hl' : ''}`} role="row" title={`${t.name} squad`}>
                 <span className="pr-rank" role="cell">{t.rank}</span>
                 <span className="pr-club" role="cell">
                   <Badge t={t} logo={me ? myClub.logo : undefined} size={28} />
@@ -84,7 +86,7 @@ export function PowerRankings() {
                   <i className="pr-bar" style={{ width: `${top > low ? 12 + (88 * (t.rating - low)) / (top - low) : 100}%` }} aria-hidden />
                 </span>
                 <span className="pr-num" role="cell"><Move t={t} /></span>
-              </div>
+              </Link>
             );
           })}
         </div>

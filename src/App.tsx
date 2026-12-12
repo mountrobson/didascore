@@ -15,6 +15,7 @@ import { ClubPage, TeamPage } from './pages/Team';
 import { PlayerPage } from './pages/Player';
 import { TopForm } from './pages/TopForm';
 import { PowerRankings } from './pages/PowerRankings';
+import { ClubSquadPage, SquadFind, SquadPage } from './pages/Squad';
 
 function Theme() {
   const { theme } = settings.use();
@@ -123,6 +124,9 @@ export default function App() {
             <Route path="/leagues" element={<Leagues />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/club" element={<ClubPage />} />
+            <Route path="/club/squad" element={<ClubSquadPage />} />
+            <Route path="/squad/:sport/:league/:id" element={<SquadPage />} />
+            <Route path="/squad-find" element={<SquadFind />} />
             <Route path="/scorers" element={<Scorers />} />
             <Route path="/form" element={<TopForm />} />
             <Route path="/rankings" element={<PowerRankings />} />
