@@ -17,10 +17,10 @@ export function Empty({ title, children }: { title: string; children?: React.Rea
   );
 }
 
-export function ErrorBox({ error, onRetry }: { error: Error; onRetry?: () => void }) {
+export function ErrorBox({ error, onRetry, title = "Couldn't load scores" }: { error: Error; onRetry?: () => void; title?: string }) {
   return (
     <div className="empty">
-      <div className="empty-title">Couldn't load scores</div>
+      <div className="empty-title">{title}</div>
       <div className="empty-body">{navigator.onLine ? error.message : 'You are offline. Showing saved data when available.'}</div>
       {onRetry && <button className="btn" onClick={onRetry}>Try again</button>}
     </div>
