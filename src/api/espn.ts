@@ -114,6 +114,7 @@ export function mapEvent(e: any, sport: string, leagueSlugHint?: string): Match 
     sport,
     leagueId,
     leagueSlug: slug,
+    leagueShort: e.league?.abbreviation || e.league?.shortName || undefined,
     date: e.date,
     state: st.state,
     status: st.status,
@@ -484,22 +485,63 @@ const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && 
 
 // Note: ESPN's /teams/{id} and /teams endpoints send no CORS header, so a browser app can't use them.
 // Team name, crest and table position come from the schedule and standings feeds instead.
+// Domestic cups to check for fixtures before the club has played in them this season.
+const DOMESTIC_CUPS: Record<string, string[]> = {
+  esp: ['esp.copa_del_rey', 'esp.super_cup'],
+  eng: ['eng.fa', 'eng.league_cup', 'eng.charity'],
+  ita: ['ita.coppa_italia', 'ita.super_cup'],
+  ger: ['ger.dfb_pokal', 'ger.super_cup'],
+  fra: ['fra.coupe_de_france', 'fra.super_cup'],
+  ned: ['ned.cup'],
+  por: ['por.taca.portugal'],
+};
+const EURO_CUPS = ['uefa.champions', 'uefa.europa', 'uefa.europa.conf'];
+
 export async function getTeamSchedule(sport: string, leagueSlug: string, teamId: string): Promise<TeamSchedule> {
-  const base = `${SITE}/${sportByKey(sport).espn}/${leagueSlug}/teams/${teamId}`;
+  const espnSport = sportByKey(sport).espn;
+  const teamUrl = (slug: string) => `${SITE}/${espnSport}/${slug}/teams/${teamId}`;
+  const base = teamUrl(leagueSlug);
+  const none = () => ({ events: [] as any[] });
   if (!leagueIndex) await getLeagues(sport).catch(() => undefined);
-  const [past, next, table] = await Promise.all([
-    getJSON<any>(`${base}/schedule`, 60_000).catch(() => ({ events: [] })),
-    getJSON<any>(`${base}/schedule?fixture=true`, 60_000).catch(() => ({ events: [] })),
+  // ESPN's per-league schedule only lists that league's games. The 'all' feed mixes every
+  // competition (LALIGA, UCL, cups); we merge both, plus each competition's own fixture list.
+  const soccer = sport === 'soccer';
+  const [past, next, allPast, allNext, table] = await Promise.all([
+    getJSON<any>(`${base}/schedule`, 60_000).catch(none),
+    getJSON<any>(`${base}/schedule?fixture=true`, 60_000).catch(none),
+    soccer ? getJSON<any>(`${teamUrl('all')}/schedule`, 60_000).catch(none) : none(),
+    soccer ? getJSON<any>(`${teamUrl('all')}/schedule?fixture=true`, 60_000).catch(none) : none(),
     getStandings(sport, leagueSlug).catch(() => [] as StandingGroup[]),
   ]);
+  let extraNext: any[] = [];
+  if (soccer) {
+    const seen = new Set<string>([leagueSlug, 'all']);
+    for (const e of [...(allPast.events ?? []), ...(allNext.events ?? [])]) if (e.league?.slug) seen.add(e.league.slug);
+    const country = leagueSlug.split('.')[0];
+    const cups = [...(DOMESTIC_CUPS[country] ?? []), ...EURO_CUPS.filter((s) => seen.has(s))];
+    const playedIn = [...seen].filter((s) => s !== leagueSlug && s !== 'all');
+    const slugs = [...new Set([...playedIn, ...cups])];
+    extraNext = await Promise.all(slugs.map((s) => getJSON<any>(`${teamUrl(s)}/schedule?fixture=true`, 300_000).catch(none)));
+  }
   const row = table.flatMap((g) => g.rows).find((r) => r.team.id === teamId);
-  const raw = past.team ?? next.team;
+  const raw = past.team ?? next.team ?? allPast.team;
   const team: Team = raw ? { ...mapTeam(raw), logo: mapTeam(raw).logo ?? row?.team.logo } : row?.team ?? mapTeam({ id: teamId });
   const lg = leagueFromIndex(leagueSlug);
   const standingSummary = row ? `${ordinal(row.rank)} in ${lg?.short ?? leagueSlug} · ${row.points} pts` : undefined;
-  const mapAll = (r: any) => (r.events ?? []).map((e: any) => mapEvent(e, sport));
-  const results = mapAll(past).filter((m: Match) => m.state === 'post').sort((a: Match, b: Match) => b.date.localeCompare(a.date));
-  const upcoming = mapAll(next).filter((m: Match) => m.state !== 'post').sort((a: Match, b: Match) => a.date.localeCompare(b.date));
+  const merge = (...feeds: any[]) => {
+    const byId = new Map<string, Match>();
+    for (const f of feeds) for (const e of f.events ?? []) {
+      const m = mapEvent(e, sport, f === past || f === next ? leagueSlug : undefined);
+      const prev = byId.get(m.id);
+      // Keep the copy with the most progress (a fixture feed can lag behind a result feed).
+      const rank = (x: Match) => (x.state === 'post' ? 2 : x.state === 'in' ? 1 : 0);
+      if (!prev || rank(m) > rank(prev) || (!prev.leagueShort && m.leagueShort && rank(m) === rank(prev))) byId.set(m.id, m);
+    }
+    return [...byId.values()];
+  };
+  const everything = merge(past, allPast, next, allNext, ...extraNext);
+  const results = everything.filter((m) => m.state === 'post').sort((a, b) => b.date.localeCompare(a.date));
+  const upcoming = everything.filter((m) => m.state !== 'post').sort((a, b) => a.date.localeCompare(b.date));
   return { team, standingSummary, upcoming, results };
 }
 

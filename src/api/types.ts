@@ -37,6 +37,8 @@ export interface Match {
   sport: string;
   leagueId: string;
   leagueSlug: string;
+  /** Competition short name from the event itself (LALIGA, UCL, Copa…), when the feed gives one. */
+  leagueShort?: string;
   date: string; // ISO
   state: MatchState;
   /** Short status for list rows: 67', HT, FT, Postp. */

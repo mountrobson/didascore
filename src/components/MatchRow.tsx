@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { Match, Side } from '../api/types';
 import { fmtShortDate, fmtTime } from '../lib/dates';
 import { favorites, settings, toggleMatch } from '../lib/store';
+import { leagueFromIndex } from '../api/espn';
 import { Crest } from './Crest';
 import { Star } from './Star';
 
@@ -24,7 +25,19 @@ function TeamLine({ side, other, m, fav }: { side: Side; other: Side; m: Match; 
   );
 }
 
-export function MatchRow({ m, flash, showDate }: { m: Match; flash?: 'home' | 'away'; showDate?: boolean }) {
+/** Short competition tag for mixed-competition lists (team pages). */
+export function compTag(m: Match): string {
+  const idx = leagueFromIndex(m.leagueSlug) ?? leagueFromIndex(m.leagueId);
+  const s = m.leagueSlug;
+  if (s === 'uefa.champions') return 'UCL';
+  if (s === 'uefa.europa') return 'UEL';
+  if (s === 'uefa.europa.conf') return 'UECL';
+  if (s.endsWith('copa_del_rey')) return 'Copa';
+  if (s.endsWith('super_cup')) return 'Super';
+  return idx?.short ?? m.leagueShort ?? '';
+}
+
+export function MatchRow({ m, flash, showDate, showComp }: { m: Match; flash?: 'home' | 'away'; showDate?: boolean; showComp?: boolean }) {
   const { h24 } = settings.use();
   const fav = favorites.use();
   const favIds = new Set(fav.teams.map((t) => t.id));
@@ -36,6 +49,7 @@ export function MatchRow({ m, flash, showDate }: { m: Match; flash?: 'home' | 'a
       <div className={`mstatus ${live ? 'is-live' : ''} ${m.cancelled ? 'is-off' : ''}`}>
         {showDate && <span className="mdate">{fmtShortDate(m.date)}</span>}
         {m.state === 'pre' && !m.cancelled ? fmtTime(m.date, h24) : m.status}
+        {showComp && compTag(m) && <span className={`mcomp ${m.leagueSlug.startsWith('uefa.') ? 'is-euro' : ''}`}>{compTag(m)}</span>}
       </div>
       <div className="mteams">
         <TeamLine side={m.home} other={m.away} m={m} fav={favIds.has(m.home.team.id)} />
