@@ -73,14 +73,14 @@ export function TeamPage(props: { sport?: string; league?: string; id?: string }
       <section className="group">
         <div className="ghead static"><span className="gname">Upcoming</span></div>
         <div className="glist">
-          {data.upcoming.length ? data.upcoming.slice(0, 10).map((m) => <MatchRow key={m.id} m={m} showDate />) : <Empty title="No upcoming fixtures listed" />}
+          {data.upcoming.length ? data.upcoming.slice(0, 10).map((m) => <MatchRow key={m.id} m={m} showDate showComp />) : <Empty title="No upcoming fixtures listed" />}
         </div>
       </section>
       {sport === 'soccer' && <ClubScorers league={league} teamId={t.id} />}
       <section className="group">
         <div className="ghead static"><span className="gname">Results</span></div>
         <div className="glist">
-          {data.results.length ? data.results.slice(0, 15).map((m) => <MatchRow key={m.id} m={m} showDate />) : <Empty title="No results yet this season" />}
+          {data.results.length ? data.results.slice(0, 15).map((m) => <MatchRow key={m.id} m={m} showDate showComp />) : <Empty title="No results yet this season" />}
         </div>
       </section>
     </div>
