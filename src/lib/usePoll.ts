@@ -16,6 +16,7 @@ export function usePoll<T>(fetcher: () => Promise<T>, deps: unknown[], interval:
   const timer = useRef<number>();
   const alive = useRef(true);
   const dataRef = useRef<T | undefined>(initial);
+  const failed = useRef(false);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(async () => {
@@ -24,12 +25,15 @@ export function usePoll<T>(fetcher: () => Promise<T>, deps: unknown[], interval:
       const d = await fetcher();
       if (!alive.current) return;
       dataRef.current = d;
+      failed.current = false;
       setSt({ data: d, loading: false, updatedAt: Date.now() });
     } catch (e) {
       if (!alive.current) return;
+      failed.current = true;
       setSt((s) => ({ ...s, error: e as Error, loading: false }));
     }
-    const ms = interval(dataRef.current);
+    // After a failed load with nothing on screen, try again soon instead of waiting a full interval.
+    const ms = failed.current && dataRef.current === undefined ? 10_000 : interval(dataRef.current);
     if (ms > 0 && document.visibilityState === 'visible') timer.current = window.setTimeout(run, ms);
   }, deps);
 
