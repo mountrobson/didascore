@@ -1,7 +1,7 @@
 // DiDa Score service worker: app shell offline, network-first for data, cache-first for logos.
-const SHELL = 'dida-shell-v1';
+const SHELL = 'dida-shell-v2';
 const IMG = 'dida-img-v1';
-const DATA = 'dida-data-v1';
+const DATA = 'dida-data-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./', './index.html', './icon.svg', './manifest.webmanifest'])));
@@ -16,6 +16,30 @@ self.addEventListener('activate', (e) => {
   );
   self.clients.claim();
 });
+
+// ESPN serves the same JSON from two hosts with different edge rules; if one refuses (e.g. an
+// Akamai 403, which reaches the page without a CORS header), ask the other before using the cache.
+const ESPN_HOSTS = ['site.api.espn.com', 'site.web.api.espn.com'];
+
+async function espnData(req, url) {
+  const other = new URL(url);
+  other.hostname = ESPN_HOSTS.find((h) => h !== url.hostname);
+  for (const u of [req.url, other.toString()]) {
+    try {
+      const res = await fetch(u, { mode: 'cors', credentials: 'omit' });
+      if (res.ok) {
+        const c = await caches.open(DATA);
+        c.put(req, res.clone());
+        return res;
+      }
+      if (res.status === 404) return res;
+    } catch {
+      /* network error or refused: try the next host */
+    }
+  }
+  // Both hosts failed (429/5xx/offline): fall back to the last good copy if there is one.
+  return (await caches.match(req)) || Response.error();
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -35,15 +59,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  if (url.hostname === 'site.api.espn.com') {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) caches.open(DATA).then((c) => c.put(req, res.clone()));
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || Response.error()))
-    );
+  if (ESPN_HOSTS.includes(url.hostname)) {
+    e.respondWith(espnData(req, url));
     return;
   }
 
